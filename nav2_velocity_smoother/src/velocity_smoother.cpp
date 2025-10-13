@@ -344,8 +344,8 @@ void VelocitySmoother::smootherTimer()
     current_ = odom_smoother_->getTwistStamped();
   }
 
-  RCLCPP_INFO(get_logger(), "current (odom) velocity: [%f, %f, %f]", current_.twist.linear.x, current_.twist.linear.y, current_.twist.angular.z);
-  RCLCPP_INFO(get_logger(), "input velocity: [%f, %f, %f]", command_->twist.linear.x, command_->twist.linear.y, command_->twist.angular.z);
+  RCLCPP_DEBUG(get_logger(), "Current (odom) velocity: [%f, %f, %f]", current_.twist.linear.x, current_.twist.linear.y, current_.twist.angular.z);
+  RCLCPP_DEBUG(get_logger(), "Input velocity: [%f, %f, %f]", command_->twist.linear.x, command_->twist.linear.y, command_->twist.angular.z);
 
   // Apply absolute velocity restrictions to the command
   command_->twist.linear.x = std::clamp(
@@ -358,7 +358,7 @@ void VelocitySmoother::smootherTimer()
     command_->twist.angular.z, min_velocities_[2],
     max_velocities_[2]);
 
-  RCLCPP_INFO(get_logger(), "clamped velocity: [%f, %f, %f]", command_->twist.linear.x, command_->twist.linear.y, command_->twist.angular.z);
+  RCLCPP_DEBUG(get_logger(), "Clamped velocity: [%f, %f, %f]", command_->twist.linear.x, command_->twist.linear.y, command_->twist.angular.z);
 
   // Find if any component is not within the acceleration constraints. If so, store the most
   // significant scale factor to apply to the vector <dvx, dvy, dvw>, eta, to reduce all axes
@@ -366,41 +366,37 @@ void VelocitySmoother::smootherTimer()
   // In case eta reduces another axis out of its own limit, apply accel constraint to guarantee
   // output is within limits, even if it deviates from requested command slightly.
   double eta = 1.0;
-  RCLCPP_INFO(get_logger(), "scale_velocities_ = %d", (int) scale_velocities_);
+  RCLCPP_DEBUG(get_logger(), "Scale_velocities_ = %d", (int) scale_velocities_);
   if (scale_velocities_) {
     double curr_eta = -1.0;
 
     curr_eta = findEtaConstraint(
       current_.twist.linear.x, command_->twist.linear.x, max_accels_[0], max_decels_[0]);
-    RCLCPP_INFO(get_logger(), "eta from linear.x: %f", curr_eta);
+    RCLCPP_DEBUG(get_logger(), "Eta from linear.x: %f", curr_eta);
     if (curr_eta > 0.0 && std::fabs(1.0 - curr_eta) > std::fabs(1.0 - eta)) {
       eta = curr_eta;
     }
 
     curr_eta = findEtaConstraint(
       current_.twist.linear.y, command_->twist.linear.y, max_accels_[1], max_decels_[1]);
-    RCLCPP_INFO(get_logger(), "eta from linear.y: %f", curr_eta);
+    RCLCPP_DEBUG(get_logger(), "Eta from linear.y: %f", curr_eta);
     if (curr_eta > 0.0 && std::fabs(1.0 - curr_eta) > std::fabs(1.0 - eta)) {
       eta = curr_eta;
     }
 
     curr_eta = findEtaConstraint(
       current_.twist.angular.z, command_->twist.angular.z, max_accels_[2], max_decels_[2]);
-    RCLCPP_INFO(get_logger(), "eta from angular.z: %f", curr_eta);
+    RCLCPP_DEBUG(get_logger(), "Eta from angular.z: %f", curr_eta);
     if (curr_eta > 0.0 && std::fabs(1.0 - curr_eta) > std::fabs(1.0 - eta)) {
       eta = curr_eta;
     }
   }
 
-  RCLCPP_INFO(get_logger(), "eta = %f", eta);
-
-  RCLCPP_INFO(get_logger(), "Applying constraints to linear.x");
+  RCLCPP_DEBUG(get_logger(), "Eta = %f", eta);
   cmd_vel->twist.linear.x = applyConstraints(
     current_.twist.linear.x, command_->twist.linear.x, max_accels_[0], max_decels_[0], eta);
-  RCLCPP_INFO(get_logger(), "Applying constraints to linear.y");
   cmd_vel->twist.linear.y = applyConstraints(
     current_.twist.linear.y, command_->twist.linear.y, max_accels_[1], max_decels_[1], eta);
-  RCLCPP_INFO(get_logger(), "Applying constraints to angular.z");
   cmd_vel->twist.angular.z = applyConstraints(
     current_.twist.angular.z, command_->twist.angular.z, max_accels_[2], max_decels_[2], eta);
   last_cmd_ = *cmd_vel;
@@ -414,7 +410,7 @@ void VelocitySmoother::smootherTimer()
     fabs(cmd_vel->twist.angular.z) < deadband_velocities_[2] ? 0.0 : cmd_vel->twist.angular.z;
 
 
-  RCLCPP_INFO(get_logger(), "output velocity: [%f, %f, %f]", cmd_vel->twist.linear.x, cmd_vel->twist.linear.y, cmd_vel->twist.angular.z);
+  RCLCPP_DEBUG(get_logger(), "Output velocity: [%f, %f, %f]", cmd_vel->twist.linear.x, cmd_vel->twist.linear.y, cmd_vel->twist.angular.z);
 
   smoothed_cmd_pub_->publish(std::move(cmd_vel));
 }
