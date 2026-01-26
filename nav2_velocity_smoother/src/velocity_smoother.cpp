@@ -120,6 +120,12 @@ VelocitySmoother::on_configure(const rclcpp_lifecycle::State & state)
   node->get_parameter("velocity_timeout", velocity_timeout_dbl);
   velocity_timeout_ = rclcpp::Duration::from_seconds(velocity_timeout_dbl);
 
+  // Extra parameter for variable omega acceleration limits
+  declare_parameter_if_not_declared(node, "d_theta_max", rclcpp::ParameterValue(0.2));
+  declare_parameter_if_not_declared(node, "wheel_base", rclcpp::ParameterValue(1.87));
+  node->get_parameter("d_theta_max", d_theta_max_);
+  node->get_parameter("wheel_base", wheel_base_);
+  
   if (max_velocities_.size() != 3 || min_velocities_.size() != 3 ||
     max_accels_.size() != 3 || max_decels_.size() != 3 || deadband_velocities_.size() != 3)
   {
@@ -247,6 +253,23 @@ void VelocitySmoother::inputCommandCallback(
   twist_stamped->twist = *msg;
   inputCommandStampedCallback(twist_stamped);
 }
+
+double VelocitySmoother::getCurrentOmegaAccelLimit(const double lin_vel)
+{
+  // Impact of the current theta is not that big in our range [-23°, 23°] (cos(theta) in range [1, 0.92])
+  // Since we do not have that info currently we use a medium value of 16° (cos(theta)=0.96)
+  double current_theta = 0.28;
+  // The dependency on the velocity is more significant
+  
+  // Einspurmodell
+  return d_theta_max_ * lin_vel / ( std::pow(std::cos(current_theta), 2) * wheel_base_ );
+  
+  // Zweispurmodell?
+  // d_omega_max_outside = theta_max_ * lin_vel * wheel_base_ / ( std::pow(std::cos(current_theta),2) * std::pow((wheel_base_ + track_width_/2 * std::tan(current_theta)), 2) );
+  // d_omega_max_inside = theta_max_ * lin_vel * wheel_base_ / ( std::pow(std::cos(current_theta),2) * (wheel_base_ - track_width_/2  * std::tan(current_theta)), 2) );
+  // return std::min(d_omega_max_outside, d_omega_max_inside);
+}
+
 
 double VelocitySmoother::findEtaConstraint(
   const double v_curr, const double v_cmd, const double accel, const double decel)
@@ -383,7 +406,7 @@ void VelocitySmoother::smootherTimer()
     }
 
     curr_eta = findEtaConstraint(
-      current_.twist.angular.z, command_->twist.angular.z, max_accels_[2], max_decels_[2]);
+      current_.twist.angular.z, command_->twist.angular.z, getCurrentOmegaAccelLimit(current_.twist.linear.x), -getCurrentOmegaAccelLimit(current_.twist.linear.x));
     if (curr_eta > 0.0 && std::fabs(1.0 - curr_eta) > std::fabs(1.0 - eta)) {
       eta = curr_eta;
     }
@@ -394,7 +417,7 @@ void VelocitySmoother::smootherTimer()
   cmd_vel->twist.linear.y = applyConstraints(
     current_.twist.linear.y, command_->twist.linear.y, max_accels_[1], max_decels_[1], eta);
   cmd_vel->twist.angular.z = applyConstraints(
-    current_.twist.angular.z, command_->twist.angular.z, max_accels_[2], max_decels_[2], eta);
+    current_.twist.angular.z, command_->twist.angular.z, getCurrentOmegaAccelLimit(current_.twist.linear.x), -getCurrentOmegaAccelLimit(current_.twist.linear.x), eta);
   last_cmd_ = *cmd_vel;
 
   // Apply deadband restrictions & publish
