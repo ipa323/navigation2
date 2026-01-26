@@ -126,6 +126,13 @@ protected:
   void smootherTimer();
 
   /**
+  * @brief Get omega acceleration limit based on current linear velocity
+  * @param lin_vel current linear velocity
+  * @return omega acceleration limit
+  */
+  double getCurrentOmegaAccelLimit(const double lin_vel);
+
+  /**
    * @brief Dynamic reconfigure callback
    * @param parameters Parameter list to change
    */
@@ -156,6 +163,9 @@ protected:
   std::vector<double> deadband_velocities_;
   rclcpp::Duration velocity_timeout_{0, 0};
   rclcpp::Time last_command_time_;
+
+  double d_theta_max_;
+  double wheel_base_;
 
   rclcpp::node_interfaces::OnSetParametersCallbackHandle::SharedPtr dyn_params_handler_;
 };
