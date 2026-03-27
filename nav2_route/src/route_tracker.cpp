@@ -168,6 +168,7 @@ TrackerResult RouteTracker::trackRoute(
   } else {
     publishFeedback(true, route.start_node->nodeid, 0, 0, {});
   }
+  RCLCPP_INFO(logger_, "published first feedback, entering the tracking loop");
 
   rclcpp::Rate r(tracker_update_rate_);
   while (rclcpp::ok()) {
@@ -175,8 +176,10 @@ TrackerResult RouteTracker::trackRoute(
 
     // Check if OK to keep processing
     if (action_server_->is_cancel_requested()) {
+      RCLCPP_WARN(logger_, "Tracking action was cancelled");
       return TrackerResult::INTERRUPTED;
     } else if (action_server_->is_preempt_requested()) {
+      RCLCPP_WARN(logger_, "Tracking action was interrupted");
       return TrackerResult::INTERRUPTED;
     }
 
